@@ -1,2 +1,196 @@
-http://127.0.0.1:8000/docs
-python -m uvicorn main:app --reload
+Deploying to Multiple Schools — Full Guide
+What You Have
+A FastAPI + MongoDB backend, React frontend, with features for student/teacher management, results entry, PDF report cards, and parent email notifications.
+
+Critical problem first: "Accra Academy" is hardcoded in at least 6 places in main.py (lines 103, 116, 125, 129, 488, 668). Before deploying to any school, this must become a configurable setting. Everything else builds on that.
+
+Part 1: The Two Deployment Models
+Model A — Per-School Isolated Instances (Start Here)
+Each school gets their own backend URL, database, and optionally frontend subdomain.
+
+
+school1.yourplatform.com  →  Backend A  →  MongoDB database A
+school2.yourplatform.com  →  Backend B  →  MongoDB database B
+Pros: No code refactor needed. Complete data isolation (schools can never see each other's data). Easier to customize per school.
+
+Cons: As you scale past ~20 schools, it becomes hard to manage. Updating the app means updating N instances.
+
+When to use: You're starting out. Under 30 schools. Recommended now.
+
+Model B — Multi-Tenant SaaS (Later)
+One shared backend. Every database record has a school_id. Schools are identified by subdomain.
+
+Pros: One codebase to update. Much cheaper at scale.
+
+Cons: Requires a significant refactor — every model, every query, every endpoint needs school_id. A data leak between tenants is catastrophic.
+
+When to use: After you have validated the product and have 20+ schools paying.
+
+Part 2: Recommended Hosting Stack (Model A)
+Frontend — Vercel
+Vercel is the best choice for React. Free on hobby plan, fast global CDN.
+
+Push your school-frontend/ to GitHub
+Connect repo to Vercel
+Per school, create a new Vercel project or use environment variables to point to the correct backend URL
+Each school gets schoolname.yourplatform.com via Vercel's domain settings
+Backend — Railway or Render
+Railway ($5/month per service, no sleep on free plan):
+
+Connect your GitHub repo
+Set all environment variables per deployment
+Each school = one Railway service
+Render (free tier available but sleeps after 15 min of inactivity — bad for schools):
+
+Use the $7/month plan per school if you go this route
+DigitalOcean VPS ($6/month for the cheapest droplet):
+
+Best value if you know Linux
+One droplet can host 5–10 school backends using Docker + nginx
+Most cost-effective at scale
+Database — MongoDB Atlas
+You're already set up for Atlas (the certifi TLS config confirms this). Per school:
+
+Create a new Atlas project or a new database within a shared cluster
+Free M0 cluster per school works for small schools (512MB limit)
+M2 ($9/month) for schools with hundreds of students
+Email — Resend or Gmail
+Resend.com: 100 emails/day free, simple API, very reliable. Better than raw SMTP.
+Gmail SMTP: Works but limited to 500 emails/day and requires app passwords. Fine for starting out.
+Part 3: What to Fix Before First Deployment
+1. Make School Name/Info Configurable
+Add these to the .env file and read them in main.py:
+
+
+SCHOOL_NAME=Accra Academy
+SCHOOL_ADDRESS=123 Academy Road, Springfield
+SCHOOL_MOTTO=Excellence · Integrity · Service
+Then replace every hardcoded "Accra Academy" string. There are 6+ instances: lines 103, 116, 125, 129, 488, 667–668 in main.py.
+
+2. Configurable Admin Credentials
+Right now the admin account is likely seeded manually. You need a setup script that creates the first admin account when a new school instance is deployed.
+
+3. Remove the /reset-database Endpoint
+main.py:1019 has a route that wipes the entire database. Even with the ENV=production guard, this should be removed before giving access to school admins.
+
+4. Separate ADMIN_ID and ADMIN_PASSWORD per School
+These are in your .env. Each school must have unique, strong credentials set at deployment time.
+
+Part 4: Per-School .env Template
+Each school deployment needs its own .env:
+
+
+# Database
+MONGO_URI=mongodb+srv://user:pass@cluster.mongodb.net/schoolDB_nameofschool
+
+# Auth
+SECRET_KEY=<unique 32-char random string per school>
+ADMIN_ID=admin
+ADMIN_PASSWORD=<strong unique password>
+
+# School identity
+SCHOOL_NAME=Mfantsipim School
+SCHOOL_ADDRESS=Cape Coast, Ghana
+SCHOOL_MOTTO=Sancte et Sapienter
+
+# Email
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=school@gmail.com
+SMTP_PASS=app-specific-password
+FRONTEND_URL=https://mfantsipim.yourplatform.com
+
+# Environment
+ENV=production
+ALLOWED_ORIGINS=https://mfantsipim.yourplatform.com
+Part 5: Onboarding Process Per School
+Once infrastructure is provisioned, here's the step-by-step onboarding flow for each school:
+
+Day 0 — Sales/Agreement
+Agree on pricing, sign a simple service agreement
+Collect: school name, address, motto, admin email, logo file
+Collect their preferred subdomain (e.g., presec.yourplatform.com)
+Day 1 — Provision (You do this, ~30 mins per school)
+Create new MongoDB Atlas database for the school
+Deploy backend to Railway/Render with their .env filled in
+Deploy frontend to Vercel pointing to their backend URL
+Set up their subdomain in DNS
+Upload their school logo via the admin panel (/settings/logo)
+Create the first admin account
+Day 2 — Handover (School admin does this)
+Send them a setup guide with these steps:
+
+Log in to the admin panel
+Settings: Verify school name, set grading scale
+Classes: Add all classes (e.g., "Form 1A", "Form 2B")
+Subjects: Add all subjects
+Students: Import via CSV upload (name, class, parent_email, parent_phone)
+Teachers: Add teacher accounts and assign them to classes + subjects
+SMTP test: Hit the test email button to confirm parent emails work
+Day 3 — Go Live
+Teachers log in and start entering results
+Admin can view analytics and generate PDF report cards
+Part 6: Pricing Model Suggestion
+For a SaaS targeting Ghanaian schools:
+
+Tier	Price	Limit
+Starter	GHS 200/term	Up to 200 students
+Standard	GHS 500/term	Up to 600 students
+Premium	GHS 1,200/term	Unlimited students + priority support
+Charge per term (3 terms/year). Offer the first term free to get schools hooked.
+
+Part 7: Scaling Checklist (When You Have 10+ Schools)
+ Move to a single VPS with Docker Compose per school (nginx reverse proxy routes subdomains to containers)
+ Write a deployment script so provisioning a new school takes 5 minutes, not 30
+ Set up a status page (UptimeRobot is free) so schools can check if the system is up
+ Add automated MongoDB backups (Atlas has this built in — enable it)
+ Consider moving to Model B (multi-tenant) and rebuilding once you have stable revenue
+Immediate Next Steps
+Fix the hardcoded school name — this is blocking everything else
+Remove /reset-database from production builds
+Write a provisioning script (even a simple bash script that copies .env.template, fills in values, and deploys)
+Test a full onboarding with a dummy school on your machine first
+The fastest path to your first paying school is Model A on Railway (backend) + Vercel (frontend) + MongoDB Atlas — you can have the first school live in a weekend once the school name is configurable.
+
+
+
+
+Deploying to a New School
+1. Provision a database
+Create a new MongoDB Atlas database (free M0 tier works for small schools).
+
+2. Create a .env file for that school
+Copy your current .env and change these values:
+
+
+MONGO_URI=mongodb+srv://user:pass@cluster.mongodb.net/schoolDB_<schoolname>
+SECRET_KEY=<new random 32-char string>
+ADMIN_ID=admin
+ADMIN_PASSWORD=<strong unique password>
+
+SCHOOL_NAME=Mfantsipim School
+SCHOOL_ADDRESS=Cape Coast, Ghana
+SCHOOL_MOTTO=Sancte et Sapienter
+
+SMTP_USER=school@gmail.com
+SMTP_PASS=<their app password>
+SMTP_FROM=school@gmail.com
+FRONTEND_URL=https://schoolname.yourplatform.com
+ALLOWED_ORIGINS=https://schoolname.yourplatform.com
+ENV=production
+Generate a new SECRET_KEY with: python -c "import secrets; print(secrets.token_hex(32))"
+
+3. Deploy the backend
+On Railway (simplest): create a new service, connect your GitHub repo, paste in the school's env vars. Each school = one Railway service.
+
+4. Deploy the frontend
+On Vercel: create a new project (or duplicate existing), set the VITE_API_URL / backend URL env var to the school's Railway URL.
+
+5. Set up DNS
+Point schoolname.yourplatform.com to the Vercel deployment.
+
+6. First-run setup
+Log in as admin, verify school name appears correctly
+Add classes, subjects, teachers
+Import students via CSV
+One thing to fix first — main.py:1019 has a /reset-database endpoint that wipes the entire DB. Remove or gate it before handing access to any school admin (it's flagged in your guide at line 73–74 of requirements.txt).

@@ -1,0 +1,26 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ipconfig)",
+      "Bash(findstr /i \"IPv4\")",
+      "PowerShell(New-NetFirewallRule -DisplayName \"School App - Backend\" -Direction Inbound -Protocol TCP -LocalPort 8000 -Action Allow -ErrorAction SilentlyContinue)",
+      "PowerShell(New-NetFirewallRule -DisplayName \"School App - Frontend\" -Direction Inbound -Protocol TCP -LocalPort 3000 -Action Allow -ErrorAction SilentlyContinue)",
+      "PowerShell(Test-NetConnection -ComputerName 10.127.13.207 -Port 8000)",
+      "PowerShell(Test-NetConnection -ComputerName 10.127.13.207 -Port 3000)",
+      "PowerShell(netstat -ano)",
+      "PowerShell(Get-NetFirewallRule -DisplayName \"School App - Frontend\")",
+      "PowerShell(Get-NetFirewallPortFilter)",
+      "Bash(pip install *)",
+      "Bash(C:\\\\ProgramData\\\\anaconda3\\\\python.exe -m pip install slowapi motor)",
+      "PowerShell(& \"C:\\\\ProgramData\\\\anaconda3\\\\python.exe\" -m pip install slowapi motor 2>&1)",
+      "PowerShell(& \"C:\\\\ProgramData\\\\anaconda3\\\\python.exe\" -m pip install --upgrade certifi 2>&1)",
+      "PowerShell(& \"C:\\\\Users\\\\Administrator\\\\AppData\\\\Local\\\\Packages\\\\PythonSoftwareFoundation.Python.3.13_qbz5n2kfra8p0\\\\LocalCache\\\\local-packages\\\\Python313\\\\Scripts\\\\python.exe\" -c \"import ssl; print\\(ssl.OPENSSL_VERSION\\)\" 2>&1)",
+      "PowerShell(python -c \"import ssl; print\\(ssl.OPENSSL_VERSION\\)\" 2>&1)",
+      "PowerShell(python -c \"import pymongo, motor; print\\('pymongo:', pymongo.version\\); print\\('motor:', motor.version\\)\" 2>&1)",
+      "PowerShell(& \"C:\\\\ProgramData\\\\anaconda3\\\\Scripts\\\\openssl.exe\" s_client -connect ac-now3bnv-shard-00-00.zbwifjp.mongodb.net:27017 -servername ac-now3bnv-shard-00-00.zbwifjp.mongodb.net 2>&1)",
+      "PowerShell(& \"C:\\\\Program Files\\\\Git\\\\usr\\\\bin\\\\openssl.exe\" s_client -connect ac-now3bnv-shard-00-00.zbwifjp.mongodb.net:27017 -servername ac-now3bnv-shard-00-00.zbwifjp.mongodb.net 2>&1)",
+      "PowerShell(netsh advfirewall firewall show rule name=\"FastAPI 8000\" 2>&1)",
+      "PowerShell(netsh advfirewall firewall add rule name=\"FastAPI 8000\" dir=in action=allow protocol=TCP localport=8000 2>&1)"
+    ]
+  }
+}
